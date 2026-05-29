@@ -1,13 +1,14 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 
 const subjects = [
-    { name: 'Abstract', count: '1,240', image: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?auto=format&fit=crop&q=80&w=400' },
-    { name: 'Photography', count: '3,150', image: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&q=80&w=400' },
-    { name: 'Vintage', count: '890', image: 'https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&q=80&w=400' },
-    { name: 'Anime', count: '2,100', image: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&q=80&w=400' },
-    { name: 'Music', count: '1,560', image: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?auto=format&fit=crop&q=80&w=400' },
-    { name: 'Nature', count: '4,200', image: 'https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&q=80&w=400' },
+    { name: 'Abstract', image: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?auto=format&fit=crop&q=80&w=400' },
+    { name: 'Photography', image: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&q=80&w=400' },
+    { name: 'Vintage', image: 'https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&q=80&w=400' },
+    { name: 'Anime', image: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&q=80&w=400' },
+    { name: 'Music', image: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?auto=format&fit=crop&q=80&w=400' },
+    { name: 'Nature', image: 'https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&q=80&w=400' },
 ];
 
 const SubjectGrid = () => {
@@ -28,7 +29,7 @@ const SubjectGrid = () => {
 
             <div className="grid grid-cols-2 lg:grid-cols-6 gap-6">
                 {subjects.map((subject) => (
-                    <div key={subject.name} className="group cursor-pointer">
+                    <Link key={subject.name} to={`/collection/${subject.name}`} className="group cursor-pointer">
                         <div className="relative aspect-[4/5] overflow-hidden rounded-2xl mb-4 bg-gray-100 shadow-sm border border-gray-100 transition-all duration-500 group-hover:shadow-xl group-hover:-translate-y-2">
                             <img
                                 src={subject.image}
@@ -36,11 +37,11 @@ const SubjectGrid = () => {
                                 className="w-full h-full object-cover grayscale-[20%] group-hover:grayscale-0 group-hover:scale-110 transition-all duration-700"
                             />
                             <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/60 to-transparent translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
-                                <span className="text-white text-xs font-bold uppercase tracking-widest">{subject.count} Pieces</span>
+                                <span className="text-white text-xs font-bold uppercase tracking-widest">View Collection</span>
                             </div>
                         </div>
                         <h3 className="font-bold text-lg text-center">{subject.name}</h3>
-                    </div>
+                    </Link>
                 ))}
             </div>
         </section>
@@ -48,3 +49,4 @@ const SubjectGrid = () => {
 };
 
 export default SubjectGrid;
+

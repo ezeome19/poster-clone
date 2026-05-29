@@ -1,7 +1,12 @@
 const Product = require('../models/product.model');
 
 exports.getProducts = async (req, res) => {
-    const products = await Product.find().sort('name');
+    const filter = {};
+    if (req.query.category) filter.category = req.query.category;
+    if (req.query.subject) filter.subject = req.query.subject;
+    if (req.query.tag) filter.tags = req.query.tag;
+
+    const products = await Product.find(filter).sort('name');
     res.send(products);
 };
 
@@ -17,9 +22,16 @@ exports.createProduct = async (req, res) => {
         description: req.body.description,
         price: req.body.price,
         category: req.body.category,
+        subject: req.body.subject,
+        subcategory: req.body.subcategory,
+        tags: req.body.tags,
+        artist: req.body.artist,
+        brand: req.body.brand,
+        originalPrice: req.body.originalPrice,
         images: req.body.images,
         stock: req.body.stock,
         dimensions: req.body.dimensions,
+        sizes: req.body.sizes,
         isAIGenerated: req.body.isAIGenerated,
         prompt: req.body.prompt
     });

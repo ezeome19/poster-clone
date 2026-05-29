@@ -1,8 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingCart, Search, User, Sparkles, Image } from 'lucide-react';
+import { useCart } from '../../context/CartContext';
 
 const Navbar = () => {
+    const { getCartCount, openCart } = useCart();
+    const count = getCartCount();
+
     return (
         <nav className="fixed top-0 left-0 right-0 z-[100] transition-all duration-300">
             <div className="max-w-7xl mx-auto px-4 mt-4">
@@ -26,9 +30,14 @@ const Navbar = () => {
                     <div className="flex items-center gap-6">
                         <button className="hover:text-blue-600 transition-transform hover:scale-110 active:scale-95"><Search size={20} /></button>
                         <button className="hover:text-blue-600 transition-transform hover:scale-110 active:scale-95"><User size={20} /></button>
-                        <button className="hover:text-blue-600 relative group transition-transform hover:scale-110 active:scale-95">
+                        <button
+                            onClick={openCart}
+                            className="hover:text-blue-600 relative group transition-transform hover:scale-110 active:scale-95"
+                        >
                             <ShoppingCart size={20} />
-                            <span className="absolute -top-2 -right-2 bg-blue-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">0</span>
+                            <span className={`absolute -top-2 -right-2 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold transition-all ${count > 0 ? 'bg-blue-600 scale-100' : 'bg-gray-300 scale-75'}`}>
+                                {count}
+                            </span>
                         </button>
                     </div>
                 </div>
@@ -38,3 +47,4 @@ const Navbar = () => {
 };
 
 export default Navbar;
+

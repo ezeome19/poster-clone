@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { getWhisprFlow, getInterviewAgent, generateAI } from '../api/api';
 import { Wand2, ShoppingCart, Sparkles, MessageSquare, RefreshCw, Layers, Loader2 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
+import FramingModal from '../components/FramingModal';
 
 const AIEditor = () => {
     const [step, setStep] = useState(1);
@@ -12,6 +13,7 @@ const AIEditor = () => {
     const [provider, setProvider] = useState('siliconflow');
     const [isProcessing, setIsProcessing] = useState(false);
     const [resultImage, setResultImage] = useState(null);
+    const [showFramingModal, setShowFramingModal] = useState(false);
 
     const handleWhisprFlow = async () => {
         if (!prompt) return toast.error('Please enter a prompt');
@@ -146,6 +148,15 @@ const AIEditor = () => {
             case 4:
                 return (
                     <div className="bg-white/80 backdrop-blur-2xl p-6 rounded-[3rem] border border-white/40 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.15)] animate-in zoom-in-95 duration-1000">
+                        {showFramingModal && resultImage && (
+                            <FramingModal
+                                imageUrl={resultImage}
+                                displayUrl={resultImage}
+                                imageSource={`AI — ${provider}`}
+                                productName="AI Generated Artwork"
+                                onClose={() => setShowFramingModal(false)}
+                            />
+                        )}
                         <div className="aspect-square rounded-[2.5rem] overflow-hidden mb-8 shadow-2xl relative group bg-gray-100">
                             {resultImage ? (
                                 <img src={resultImage} alt="Final AI Artwork" className="w-full h-full object-cover" />
@@ -161,7 +172,10 @@ const AIEditor = () => {
                         <div className="px-6 pb-6 text-center">
                             <h2 className="text-3xl font-black mb-8 tracking-tighter">Your Manifestation is Ready.</h2>
                             <div className="flex gap-4">
-                                <button className="flex-[2] bg-black text-white py-5 rounded-[2rem] font-black uppercase tracking-widest text-xs hover:bg-blue-600 transition-colors flex items-center justify-center gap-3 shadow-xl">
+                                <button
+                                    onClick={() => setShowFramingModal(true)}
+                                    className="flex-[2] bg-black text-white py-5 rounded-[2rem] font-black uppercase tracking-widest text-xs hover:bg-blue-600 transition-colors flex items-center justify-center gap-3 shadow-xl active:scale-95"
+                                >
                                     <ShoppingCart size={18} /> Acquire Print
                                 </button>
                                 <button

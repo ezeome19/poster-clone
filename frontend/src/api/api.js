@@ -9,6 +9,7 @@ const api = axios.create({
 
 export const getProducts = (params) => api.get('/products', { params });
 export const getProductById = (id) => api.get(`/products/${id}`);
+export const getProductsBySubject = (subject) => api.get('/products', { params: { subject } });
 
 // AI Generation Flow
 export const getWhisprFlow = (prompt) => api.post('/ai/whispr-flow', { prompt });
@@ -27,3 +28,4 @@ export const verifyOrder = (verificationData) => api.post('/orders/verify', veri
 export const getProxyUrl = (url) => `${API_URL}/stock/proxy?url=${encodeURIComponent(url)}`;
 
 export default api;
+

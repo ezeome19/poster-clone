@@ -8,7 +8,9 @@ import StockSearch from './pages/StockSearch'
 import CustomUpload from './pages/CustomUpload'
 import Checkout from './pages/Checkout'
 import ExternalImport from './pages/ExternalImport'
+import Collection from './pages/Collection'
 import Navbar from './components/layout/Navbar'
+import CartDrawer from './components/CartDrawer'
 
 function App() {
     useEffect(() => {
@@ -29,6 +31,7 @@ function App() {
     return (
         <div className="min-h-screen bg-white selection:bg-black selection:text-white">
             <Navbar />
+            <CartDrawer />
             <div className="pt-24">
                 <Routes>
                     <Route path="/" element={<Home />} />
@@ -38,6 +41,7 @@ function App() {
                     <Route path="/custom" element={<CustomUpload />} />
                     <Route path="/checkout" element={<Checkout />} />
                     <Route path="/external" element={<ExternalImport />} />
+                    <Route path="/collection/:subject" element={<Collection />} />
                 </Routes>
             </div>
         </div>
@@ -45,3 +49,4 @@ function App() {
 }
 
 export default App
+

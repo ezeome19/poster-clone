@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Link2, ExternalLink, ImageOff, Loader2, Wand2, ShieldAlert, X, CheckCircle, Crop } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
-import ProductTypeModal from '../components/ProductTypeModal';
+import FramingModal from '../components/FramingModal';
 import ImageCropModal from '../components/ImageCropModal';
 import { validateExternalUrl, getProxyUrl } from '../api/api';
 
@@ -31,7 +31,7 @@ const ExternalImport = () => {
     const [croppedUrl, setCroppedUrl] = useState(null);   // blob url from cropper
     const [imgStatus, setImgStatus] = useState('idle');   // 'idle' | 'loading' | 'ok' | 'error'
     const [showCropModal, setShowCropModal] = useState(false);
-    const [showTypeModal, setShowTypeModal] = useState(false);
+    const [showFramingModal, setShowFramingModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const debounceRef = useRef(null);
 
@@ -129,7 +129,7 @@ const ExternalImport = () => {
     const handleCropComplete = (newUrl) => {
         setCroppedUrl(newUrl);
         setShowCropModal(false);
-        setShowTypeModal(true); // Move directly to product selection after crop
+        setShowFramingModal(true); // Move to framing after crop
     };
 
     const imageReady = imgStatus === 'ok';
@@ -147,13 +147,14 @@ const ExternalImport = () => {
                 />
             )}
 
-            {/* Phase 2: Select Product Type */}
-            {showTypeModal && (croppedUrl || previewUrl) && (
-                <ProductTypeModal
+            {/* Phase 2: Framing (Size, Orientation, Frame → Add to Cart) */}
+            {showFramingModal && (croppedUrl || previewUrl) && (
+                <FramingModal
                     imageUrl={croppedUrl || originalUrl}
                     displayUrl={croppedUrl || previewUrl}
                     imageSource={originalUrl ? new URL(originalUrl).hostname : 'External'}
-                    onClose={() => setShowTypeModal(false)}
+                    productName="External Import Print"
+                    onClose={() => setShowFramingModal(false)}
                 />
             )}
 
@@ -262,7 +263,7 @@ const ExternalImport = () => {
                                         <Crop size={16} /> Edit / Crop
                                     </button>
                                     <button
-                                        onClick={() => setShowTypeModal(true)}
+                                        onClick={() => setShowFramingModal(true)}
                                         className="flex-[2] bg-black text-white py-5 rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-blue-600 transition-all shadow-xl active:scale-95 flex items-center justify-center gap-3"
                                     >
                                         <Wand2 size={18} /> Make Something

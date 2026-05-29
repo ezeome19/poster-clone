@@ -1,23 +1,76 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Upload, Image as ImageIcon, Check, ShoppingCart } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
+import FramingModal from '../components/FramingModal';
 
 const CustomUpload = () => {
     const [image, setImage] = useState(null);
     const [preview, setPreview] = useState(null);
+    const [cleanBlob, setCleanBlob] = useState(null);
+    const [showFramingModal, setShowFramingModal] = useState(false);
+    const canvasRef = useRef(null);
 
-    const handleFileChange = (e) => {
+    // Strip EXIF metadata by redrawing image to a fresh canvas
+    const stripMetadata = (file) => {
+        return new Promise((resolve) => {
+            const img = new window.Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+
+                canvas.toBlob((blob) => {
+                    if (blob) {
+                        const cleanUrl = URL.createObjectURL(blob);
+                        resolve({ blob, url: cleanUrl });
+                    }
+                }, 'image/jpeg', 0.95);
+            };
+            img.src = URL.createObjectURL(file);
+        });
+    };
+
+    const handleFileChange = async (e) => {
         const file = e.target.files[0];
-        if (file) {
-            if (file.size > 25 * 1024 * 1024) return toast.error('File too large (Max 25MB)');
+        if (!file) return;
+
+        if (file.size > 25 * 1024 * 1024) return toast.error('File too large (Max 25MB)');
+
+        const loadingToast = toast.loading('Processing image & stripping metadata...');
+
+        try {
+            const { blob, url } = await stripMetadata(file);
             setImage(file);
-            setPreview(URL.createObjectURL(file));
+            setCleanBlob(blob);
+            setPreview(url);
+            toast.success('Image processed! Metadata removed.', { id: loadingToast });
+        } catch (err) {
+            toast.error('Failed to process image', { id: loadingToast });
+            console.error(err);
         }
+    };
+
+    const handleContinueToFraming = () => {
+        if (!preview) return;
+        setShowFramingModal(true);
     };
 
     return (
         <div className="max-w-4xl mx-auto px-4 py-12">
             <Toaster />
+
+            {showFramingModal && preview && (
+                <FramingModal
+                    imageUrl={preview}
+                    displayUrl={preview}
+                    imageSource="Custom Upload"
+                    productName="Custom Photo Print"
+                    onClose={() => setShowFramingModal(false)}
+                />
+            )}
+
             <div className="text-center mb-12">
                 <h1 className="text-4xl font-black mb-4 uppercase">Print Your Own Photos</h1>
                 <p className="text-gray-500 text-lg">High-quality custom posters from your digital memories.</p>
@@ -47,6 +100,13 @@ const CustomUpload = () => {
                             <li>• Files over 2MB usually yield better prints</li>
                         </ul>
                     </div>
+
+                    {preview && (
+                        <div className="bg-green-50 p-4 rounded-2xl border border-green-200 flex items-center gap-3">
+                            <Check size={18} className="text-green-600" />
+                            <p className="text-green-800 text-sm font-bold">EXIF metadata stripped — clean image ready</p>
+                        </div>
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-6">
@@ -63,13 +123,16 @@ const CustomUpload = () => {
 
                     <button
                         disabled={!image}
-                        className={`py-4 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition ${image ? 'bg-black hover:bg-gray-800 shadow-xl' : 'bg-gray-300 cursor-not-allowed'}`}
+                        onClick={handleContinueToFraming}
+                        className={`py-4 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition ${image ? 'bg-black hover:bg-blue-600 shadow-xl active:scale-95' : 'bg-gray-300 cursor-not-allowed'}`}
                     >
                         <ShoppingCart size={20} />
                         Continue to Framing
                     </button>
                 </div>
             </div>
+
+            <canvas ref={canvasRef} className="hidden" />
         </div>
     );
 };

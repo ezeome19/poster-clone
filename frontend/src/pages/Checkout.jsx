@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useFlutterwave, closePaymentModal } from 'flutterwave-react-v3';
 import { checkout, verifyOrder } from '../api/api';
 import toast, { Toaster } from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
-import { ShieldAlert, ImageOff } from 'lucide-react';
+import { ShieldAlert, ImageOff, ShoppingBag } from 'lucide-react';
+import { useCart } from '../context/CartContext';
 
 const Checkout = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const { cart, getCartTotal, clearCart } = useCart();
 
-    // External image data passed from ProductTypeModal via React Router state
-    const { externalImageUrl, displayImageUrl, imageSource, productType, price } = location.state || {};
-    const isExternalOrder = Boolean(externalImageUrl);
+    // Check if any item in the cart is from an external source
+    const hasExternalItems = cart.some(item => item.isExternal);
 
     const [form, setForm] = useState({
         email: '',
@@ -22,28 +22,47 @@ const Checkout = () => {
         paymentMethod: 'card'
     });
     const [copyrightAgreed, setCopyrightAgreed] = useState(false);
-    const [imgError, setImgError] = useState(false);
     const [isInitializing, setIsInitializing] = useState(false);
 
-    // Cart: use external image item or fall back to mock cart
-    const cart = isExternalOrder
-        ? [{
-            externalImageUrl,
-            imageSource: imageSource || 'external',
-            productType: productType || 'Poster',
-            quantity: 1,
-            priceAtPurchase: price || 3500,
-          }]
-        : [{ product: '65d4...', quantity: 1, priceAtPurchase: 5000 }];
+    const subtotal = getCartTotal();
+    const shippingFee = cart.length > 0 ? 1000 : 0;
+    const total = subtotal + shippingFee;
 
-    const total = isExternalOrder ? (price || 3500) : 5000;
+    // Build cart products for backend
+    const buildOrderProducts = () => {
+        return cart.map(item => {
+            if (item.isExternal || item.isCustom) {
+                return {
+                    externalImageUrl: item.externalImageUrl || item.image,
+                    imageSource: item.imageSource || 'custom',
+                    productType: item.productType || 'Poster',
+                    quantity: item.quantity,
+                    priceAtPurchase: (item.price || 0) + (item.sizeModifier || 0) + (item.framePrice || 0),
+                    frameOptions: {
+                        hasFrame: item.frameName && item.frameName !== 'None',
+                        material: item.frameName || 'None',
+                        color: item.frameName || 'None'
+                    }
+                };
+            }
+            return {
+                product: item.id,
+                quantity: item.quantity,
+                priceAtPurchase: (item.price || 0) + (item.sizeModifier || 0) + (item.framePrice || 0),
+                frameOptions: {
+                    hasFrame: item.frameName && item.frameName !== 'None',
+                    material: item.frameName || 'None',
+                    color: item.frameName || 'None'
+                }
+            };
+        });
+    };
 
-    // Flutterwave hook initialization with a "base" config
-    // We will override properties when calling the payment function
+    // Flutterwave hook initialization
     const handleFlutterPayment = useFlutterwave({
         public_key: import.meta.env.VITE_FLUTTERWAVE_PUBLIC_KEY || 'FLWPUBK_TEST-CHANGEME',
         tx_ref: Date.now().toString(),
-        amount: total + 1000,
+        amount: total,
         currency: 'NGN',
         payment_options: 'card,mobilemoney,ussd',
         customer: {
@@ -53,13 +72,13 @@ const Checkout = () => {
         },
         customizations: {
             title: 'Poster Clone',
-            description: `Payment for ${productType || 'product'}`,
+            description: `Payment for ${cart.length} item(s)`,
         },
     });
 
     const handlePlaceOrder = async () => {
         if (!form.email || !form.fullName || !form.address) return toast.error('Please fill all required fields');
-        if (isExternalOrder && !copyrightAgreed) {
+        if (hasExternalItems && !copyrightAgreed) {
             return toast.error('Please confirm the copyright disclaimer before ordering');
         }
 
@@ -67,15 +86,17 @@ const Checkout = () => {
         const toastId = toast.loading('Initializing secure checkout...');
 
         try {
-            // 1. Initialize checkout on the backend to get a secure txn_ref and final amount
+            const orderProducts = buildOrderProducts();
+
+            // 1. Initialize checkout on the backend
             const { data: checkoutData } = await checkout({
                 ...form,
-                products: cart,
-                shippingFee: 1000
+                products: orderProducts,
+                shippingFee
             });
 
             if (form.paymentMethod === 'card') {
-                // 2. Open Flutterwave with the backend-provided data
+                // 2. Open Flutterwave
                 handleFlutterPayment({
                     callback: async (response) => {
                         closePaymentModal();
@@ -83,9 +104,9 @@ const Checkout = () => {
                         if (response.status === "successful") {
                             toast.loading('Verifying payment...', { id: toastId });
                             try {
-                                // 3. Verify the transaction on the backend
                                 await verifyOrder({ transaction_id: response.transaction_id });
                                 toast.success('Order placed successfully!', { id: toastId });
+                                clearCart();
                                 navigate('/');
                             } catch (verifyErr) {
                                 toast.error('Verification failed. Please contact support.', { id: toastId });
@@ -99,14 +120,13 @@ const Checkout = () => {
                         toast.dismiss(toastId);
                         setIsInitializing(false);
                     },
-                    // Direct overrides from backend initialization
                     tx_ref: checkoutData.tx_ref,
                     amount: checkoutData.amount,
                     customer: checkoutData.customer
                 });
             } else {
-                // Handle COD or other direct methods
                 toast.success('Order placed successfully!', { id: toastId });
+                clearCart();
                 navigate('/');
                 setIsInitializing(false);
             }
@@ -116,6 +136,24 @@ const Checkout = () => {
             setIsInitializing(false);
         }
     };
+
+    // Empty cart state
+    if (cart.length === 0) {
+        return (
+            <div className="max-w-4xl mx-auto px-4 py-24 text-center">
+                <Toaster />
+                <ShoppingBag size={64} className="mx-auto text-gray-200 mb-6" />
+                <h1 className="text-3xl font-black mb-4 uppercase tracking-widest">Your cart is empty</h1>
+                <p className="text-gray-400 mb-8">Add some items before checking out.</p>
+                <button
+                    onClick={() => navigate('/')}
+                    className="px-10 py-4 bg-black text-white rounded-full font-black uppercase tracking-widest text-xs hover:bg-blue-600 transition-colors"
+                >
+                    Browse Collection
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div className="max-w-4xl mx-auto px-4 py-12">
@@ -149,7 +187,7 @@ const Checkout = () => {
                     </div>
 
                     {/* Copyright disclaimer — only shown for external image orders */}
-                    {isExternalOrder && (
+                    {hasExternalItems && (
                         <div className={`p-5 rounded-2xl border-2 transition-all ${copyrightAgreed ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50'}`}>
                             <div className="flex items-start gap-4">
                                 <ShieldAlert size={20} className={`shrink-0 mt-0.5 ${copyrightAgreed ? 'text-green-600' : 'text-amber-600'}`} />
@@ -176,53 +214,47 @@ const Checkout = () => {
                 <div className="bg-gray-50 p-8 rounded-3xl border border-gray-100 h-fit sticky top-24">
                     <h3 className="font-bold mb-6 text-xl">Order Summary</h3>
 
-                    {/* External image preview in Order Summary */}
-                    {isExternalOrder && (
-                        <div className="mb-6 rounded-2xl overflow-hidden bg-gray-100 aspect-video relative">
-                            {imgError ? (
-                                <div className="w-full h-full flex flex-col items-center justify-center text-gray-300 gap-2">
-                                    <ImageOff size={28} />
-                                    <p className="text-xs">Image preview unavailable</p>
+                    {/* Cart items preview */}
+                    <div className="space-y-4 mb-6">
+                        {cart.map(item => {
+                            const itemPrice = (item.price || 0) + (item.sizeModifier || 0) + (item.framePrice || 0);
+                            return (
+                                <div key={item.cartId} className="flex gap-3 items-center">
+                                    <div className="w-14 h-16 rounded-lg overflow-hidden bg-gray-100 shrink-0">
+                                        <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="font-bold text-sm truncate">{item.name}</p>
+                                        <p className="text-[10px] text-gray-400 uppercase">
+                                            {item.sizeLabel && `${item.sizeLabel} • `}{item.frameName && item.frameName !== 'None' ? item.frameName : 'No Frame'} × {item.quantity}
+                                        </p>
+                                    </div>
+                                    <p className="font-black text-sm">₦{(itemPrice * item.quantity).toLocaleString()}</p>
                                 </div>
-                            ) : (
-                                <img
-                                    src={displayImageUrl || externalImageUrl}
-                                    alt="Your custom image"
-                                    className="w-full h-full object-cover"
-                                    onError={() => setImgError(true)}
-                                />
-                            )}
-                            <div className="absolute bottom-0 inset-x-0 bg-black/50 backdrop-blur-sm py-2 px-3 flex items-center justify-between">
-                                <span className="text-white text-[10px] font-black uppercase tracking-widest">
-                                    {productType || 'Poster'}
-                                </span>
-                                <span className="text-white/60 text-[10px] uppercase">{imageSource}</span>
-                            </div>
-                        </div>
-                    )}
+                            );
+                        })}
+                    </div>
 
                     <div className="flex flex-col gap-4 border-b pb-6 mb-6">
                         <div className="flex justify-between items-center font-medium">
-                            <p className="text-gray-500">
-                                {isExternalOrder ? `${productType || 'Custom Print'} (×1)` : 'Subtotal'}
-                            </p>
-                            <p>₦{total.toLocaleString()}</p>
+                            <p className="text-gray-500">Subtotal ({cart.length} items)</p>
+                            <p>₦{subtotal.toLocaleString()}</p>
                         </div>
                         <div className="flex justify-between items-center font-medium">
                             <p className="text-gray-500">Shipping Fee</p>
-                            <p>₦1,000</p>
+                            <p>₦{shippingFee.toLocaleString()}</p>
                         </div>
                     </div>
                     <div className="flex justify-between items-center mb-8">
                         <p className="font-black text-2xl uppercase tracking-tighter">Total</p>
-                        <p className="font-black text-2xl">₦{(total + 1000).toLocaleString()}</p>
+                        <p className="font-black text-2xl">₦{total.toLocaleString()}</p>
                     </div>
 
                     <button
                         onClick={handlePlaceOrder}
-                        disabled={isExternalOrder && !copyrightAgreed}
+                        disabled={hasExternalItems && !copyrightAgreed}
                         className={`w-full py-5 rounded-2xl font-black uppercase text-lg transition shadow-2xl ${
-                            isExternalOrder && !copyrightAgreed
+                            hasExternalItems && !copyrightAgreed
                                 ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                 : 'bg-black text-white hover:bg-gray-800'
                         }`}
@@ -230,7 +262,7 @@ const Checkout = () => {
                         Place Order
                     </button>
 
-                    {isExternalOrder && !copyrightAgreed && (
+                    {hasExternalItems && !copyrightAgreed && (
                         <p className="text-center text-[10px] text-amber-500 mt-3 font-bold uppercase tracking-widest">
                             ↑ Please agree to the copyright terms
                         </p>
