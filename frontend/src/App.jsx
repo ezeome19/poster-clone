@@ -14,16 +14,21 @@ import CartDrawer from './components/CartDrawer'
 
 function App() {
     useEffect(() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return undefined
+        }
         const lenis = new Lenis()
 
+        let frameId
         function raf(time) {
             lenis.raf(time)
-            requestAnimationFrame(raf)
+            frameId = requestAnimationFrame(raf)
         }
 
-        requestAnimationFrame(raf)
+        frameId = requestAnimationFrame(raf)
 
         return () => {
+            if (frameId) cancelAnimationFrame(frameId)
             lenis.destroy()
         }
     }, [])
@@ -32,7 +37,7 @@ function App() {
         <div className="min-h-screen bg-white selection:bg-black selection:text-white">
             <Navbar />
             <CartDrawer />
-            <div className="pt-24">
+            <main id="main-content" className="pt-24">
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/product/:id" element={<ProductDetail />} />
@@ -43,7 +48,7 @@ function App() {
                     <Route path="/external" element={<ExternalImport />} />
                     <Route path="/collection/:subject" element={<Collection />} />
                 </Routes>
-            </div>
+            </main>
         </div>
     )
 }

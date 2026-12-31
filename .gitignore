@@ -43,3 +43,5 @@ build/
 # MongoDB data
 data/db/
 seed.js
+
+coverage/
